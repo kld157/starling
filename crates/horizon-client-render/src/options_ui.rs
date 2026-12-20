@@ -2158,6 +2158,7 @@ pub(crate) enum Act {
     /// The chosen skin to the Microsoft account's profile; an Ely.by account's skin page.
     UploadSkin,
     ElySkinSite,
+    LittleSkinSkinSite,
     /// AI Agent: start or stop the repro recording.
     ToggleRecording,
     /// AI Agent: write the repro bundle now.
@@ -2295,6 +2296,8 @@ pub enum SkinAction {
     Upload(crate::own_skin::SkinChoice),
     /// Ely.by's page where the playing Ely.by account changes its skin.
     ElySite,
+    /// LittleSkin's wardrobe page where the playing LittleSkin account changes its skin.
+    LittleSkinSite,
 }
 /// What the game must do after an interaction.
 #[derive(Clone, Debug, PartialEq)]
@@ -3687,7 +3690,9 @@ impl OptionsUi {
         }
         rows.push(Row::Paragraph(lang::get("starling.wardrobe.local_cape")));
         match &self.skin_cloud {
-            crate::own_skin::Cloud::Ely => rows.extend(self.skin_cloud_rows()),
+            crate::own_skin::Cloud::Ely | crate::own_skin::Cloud::LittleSkin => {
+                rows.extend(self.skin_cloud_rows())
+            }
             crate::own_skin::Cloud::Microsoft(_) => {
                 if self.wardrobe_account_busy {
                     rows.push(Row::Note(lang::get("starling.wardrobe.loading_capes")));
@@ -3786,6 +3791,19 @@ impl OptionsUi {
                     None,
                 ),
                 Row::Note(lang::get("starling.skin.ely_hint")),
+            ],
+            Cloud::LittleSkin => vec![
+                Row::Buttons(
+                    button(
+                        0.0,
+                        0.0,
+                        310.0,
+                        tr("starling.skin.littleskin_site"),
+                        Act::LittleSkinSkinSite,
+                    ),
+                    None,
+                ),
+                Row::Note(lang::get("starling.skin.littleskin_hint")),
             ],
             Cloud::Microsoft(upload) => {
                 let sending = *upload == Upload::Sending;
@@ -5835,6 +5853,9 @@ impl OptionsUi {
                         Act::OpenSkinFolder => self.skin.actions.push(SkinAction::OpenFolder),
                         Act::UploadSkin => self.queue_skin_upload(),
                         Act::ElySkinSite => self.skin.actions.push(SkinAction::ElySite),
+                        Act::LittleSkinSkinSite => {
+                            self.skin.actions.push(SkinAction::LittleSkinSite)
+                        }
                         Act::ToggleRecording => events.push(Event::ToggleRecording),
                         Act::DiagnosticsExport => events.push(Event::DiagnosticsExport),
                         Act::DiagnosticsOpen => events.push(Event::DiagnosticsOpen),

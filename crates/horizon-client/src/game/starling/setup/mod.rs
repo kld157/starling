@@ -85,6 +85,7 @@ enum Action {
     HorizonDone,
     SignIn,
     Ely,
+    LittleSkin,
     AccountBack,
     SubmitForm,
     Register,
@@ -272,10 +273,10 @@ fn account_step(setup: &Setup, state: State) -> Step {
             Step::Start
         }
         State::Resuming => Step::Talking(tr("restoring")),
-        State::Starting => Step::Talking(tr(if setup.provider == Some(Kind::Ely) {
-            "ely_working"
-        } else {
-            "requesting_code"
+        State::Starting => Step::Talking(tr(match setup.provider {
+            Some(Kind::Ely) => "ely_working",
+            Some(Kind::LittleSkin) => "littleskin_working",
+            _ => "requesting_code",
         })),
         State::Progress(stage) => Step::Talking(horizon_client::lang::get(stage.key())),
         State::SignedIn(_) => Step::Talking(tr("setup.preparing")),
@@ -514,6 +515,7 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
         Step::Start => vec![
             (tr("setup.microsoft"), Action::SignIn),
             (tr("setup.ely_title"), Action::Ely),
+            (tr("setup.littleskin_title"), Action::LittleSkin),
             (tr("setup.offline_title"), Action::Offline),
             (tr("setup.import"), Action::Pick),
         ],
@@ -746,10 +748,12 @@ impl Loading {
             card_h += 8.0 + note.len() as f32 * 18.0;
         }
         if !actions.is_empty() {
-            card_h += 22.0 + button_h;
-            if actions.len() > 3 {
-                card_h += button_h + 12.;
-            }
+            let rows = if actions.len() > 3 {
+                actions.len().div_ceil(2)
+            } else {
+                1
+            };
+            card_h += 22.0 + button_h + (rows - 1) as f32 * (button_h + 12.);
         }
         card_h += pad;
         // With a wait to pass, the card goes up, over the water.
@@ -1013,6 +1017,12 @@ impl Loading {
                 self.setup.cancelled = true;
                 self.setup.form = Some(Form::new(Kind::Ely));
             }
+            Action::LittleSkin => {
+                self.setup.provider = Some(Kind::LittleSkin);
+                self.setup.dismiss_signin_error = true;
+                self.setup.cancelled = true;
+                self.setup.form = Some(Form::new(Kind::LittleSkin));
+            }
             Action::SubmitForm => {
                 if let Some(form) = &mut self.setup.form {
                     let kind = form.kind;
@@ -1037,7 +1047,13 @@ impl Loading {
                 }
             }
             Action::Register => {
-                let _ = horizon_client::platform::open_link("https://account.ely.by/register");
+                let _ = horizon_client::platform::open_link(
+                    if self.setup.form.as_ref().map(|f| f.kind) == Some(Kind::LittleSkin) {
+                        "https://littleskin.cn/auth/register"
+                    } else {
+                        "https://account.ely.by/register"
+                    },
+                );
             }
             Action::CancelSignIn => {
                 accounts::cancel();
@@ -1130,6 +1146,9 @@ impl Loading {
                 }
                 (_, Files::Failed(_)) => accounts::download_files(),
                 _ if self.setup.provider == Some(Kind::Ely) => self.setup_action(Action::Ely),
+                _ if self.setup.provider == Some(Kind::LittleSkin) => {
+                    self.setup_action(Action::LittleSkin)
+                }
                 _ if self.setup.provider == Some(Kind::Offline) => {
                     self.setup.form = Some(Form::new(Kind::Offline));
                 }
@@ -1147,9 +1166,10 @@ mod account_tests {
         let actions: Vec<_> = buttons(&Step::Start).into_iter().map(|(_, a)| a).collect();
         assert!(actions.contains(&Action::SignIn));
         assert!(actions.contains(&Action::Ely));
+        assert!(actions.contains(&Action::LittleSkin));
         assert!(actions.contains(&Action::Offline));
         assert!(actions.contains(&Action::Pick));
-        assert_eq!(actions.len(), 4);
+        assert_eq!(actions.len(), 5);
     }
     #[test]
     fn cancelled_setup_does_not_trap_a_saved_profile_in_talking() {

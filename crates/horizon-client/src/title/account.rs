@@ -21,6 +21,7 @@ enum Page {
     Files,
     Offline,
     Ely,
+    LittleSkin,
     Remove,
 }
 #[derive(Clone, Default)]
@@ -35,6 +36,7 @@ pub struct Screen {
     dismiss_error: bool,
     show_password: bool,
     microsoft: bool,
+    littleskin: bool,
 }
 impl std::fmt::Debug for Screen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -67,6 +69,7 @@ fn label(p: &Player) -> String {
         Player::Account(a) => match a.provider {
             Provider::Microsoft => "Microsoft".into(),
             Provider::Ely => "Ely.by".into(),
+            Provider::LittleSkin => "LittleSkin".into(),
         },
     };
     format!("{} ({provider})", p.name())
@@ -79,6 +82,8 @@ impl Screen {
         match state {
             State::Starting => Some(tr(if self.microsoft {
                 "requesting_code"
+            } else if self.littleskin {
+                "littleskin_working"
             } else {
                 "ely_working"
             })),
@@ -112,11 +117,15 @@ impl Screen {
             (Page::Ely, 0) => Some((("account-login", 0), &mut self.username, 254)),
             (Page::Ely, 1) => Some((("account-password", 0), &mut self.password, 256)),
             (Page::Ely, 2) => Some((("account-otp", 0), &mut self.otp, 6)),
+            (Page::LittleSkin, 0) => Some((("account-littleskin", 0), &mut self.username, 254)),
+            (Page::LittleSkin, 1) => {
+                Some((("account-littleskin-password", 0), &mut self.password, 256))
+            }
             _ => None,
         }
     }
     pub(super) fn field_rect(&self, w: f32) -> Option<[f32; 4]> {
-        matches!(self.page, Page::Offline | Page::Ely).then(|| {
+        matches!(self.page, Page::Offline | Page::Ely | Page::LittleSkin).then(|| {
             [
                 (w / 2.0).floor() - 100.0,
                 50.0 + 38.0 * self.focus as f32,
@@ -126,7 +135,9 @@ impl Screen {
         })
     }
     pub(super) fn password_focused(&self) -> bool {
-        self.status().is_none() && self.page == Page::Ely && matches!(self.focus, 1 | 2)
+        self.status().is_none()
+            && ((self.page == Page::Ely && matches!(self.focus, 1 | 2))
+                || (self.page == Page::LittleSkin && self.focus == 1))
     }
     pub(super) fn password_masked(&self) -> bool {
         self.password_focused() && (self.focus == 2 || !self.show_password)
@@ -137,6 +148,7 @@ impl Screen {
         }
         let n = match self.page {
             Page::Ely => 3,
+            Page::LittleSkin => 2,
             Page::Offline => 1,
             _ => 0,
         };
@@ -181,9 +193,14 @@ impl Screen {
         }
         match self.page {
             Page::Signing => {}
-            Page::Offline | Page::Ely => {
+            Page::Offline | Page::Ely | Page::LittleSkin => {
                 let fields = if self.page == Page::Offline {
                     vec![("name", &self.username, 16, "account-name")]
+                } else if self.page == Page::LittleSkin {
+                    vec![
+                        ("littleskin_login", &self.username, 254, "account-littleskin"),
+                        ("password", &self.password, 256, "account-littleskin-password"),
+                    ]
                 } else {
                     vec![
                         ("login", &self.username, 254, "account-login"),
@@ -279,18 +296,20 @@ impl Screen {
             Page::Add => vec![
                 b(50.0, 80.0, 200.0, "Microsoft".into(), true, 60),
                 b(50.0, 104.0, 200.0, "Ely.by".into(), true, 76),
-                b(50.0, 128.0, 200.0, tr("offline"), true, 77),
+                b(50.0, 128.0, 200.0, "LittleSkin".into(), true, 109),
+                b(50.0, 152.0, 200.0, tr("offline"), true, 77),
                 b(50.0, h - 28.0, 200.0, tr("back"), true, 70),
             ],
-            Page::Offline | Page::Ely => {
+            Page::Offline | Page::Ely | Page::LittleSkin => {
+                let yggdrasil = matches!(self.page, Page::Ely | Page::LittleSkin);
                 let valid = !self.username.trim().is_empty()
                     && (self.page == Page::Offline || !self.password.is_empty());
                 let mut out = vec![
                     b(
-                        if self.page == Page::Ely { 0.0 } else { 50.0 },
+                        if yggdrasil { 0.0 } else { 50.0 },
                         h - 52.0,
-                        if self.page == Page::Ely { 148.0 } else { 200.0 },
-                        tr(if self.page == Page::Ely {
+                        if yggdrasil { 148.0 } else { 200.0 },
+                        tr(if yggdrasil {
                             "log_in"
                         } else {
                             "save"
@@ -300,7 +319,7 @@ impl Screen {
                     ),
                     b(50.0, h - 28.0, 200.0, tr("back"), true, 70),
                 ];
-                if self.page == Page::Ely {
+                if yggdrasil {
                     out.push(b(
                         50.0,
                         158.0,
@@ -423,8 +442,14 @@ impl Screen {
             }
             71 => {
                 self.dismiss_error = false;
+                let littleskin = self.page == Page::LittleSkin;
                 if self.page == Page::Offline {
                     accounts::add_offline(self.username.clone());
+                } else if self.page == Page::LittleSkin {
+                    accounts::sign_in_littleskin(
+                        self.username.clone(),
+                        std::mem::take(&mut self.password),
+                    );
                 } else {
                     accounts::sign_in_ely(
                         self.username.clone(),
@@ -435,13 +460,14 @@ impl Screen {
                 self.page = Page::Signing;
                 self.show_password = false;
                 self.microsoft = false;
+                self.littleskin = littleskin;
             }
             108 => self.show_password = !self.show_password,
             72 => {
-                let _ = crate::platform::open_link(if self.page == Page::Ely {
-                    "https://account.ely.by/register"
-                } else {
-                    "https://signup.live.com/"
+                let _ = crate::platform::open_link(match self.page {
+                    Page::Ely => "https://account.ely.by/register",
+                    Page::LittleSkin => "https://littleskin.cn/auth/register",
+                    _ => "https://signup.live.com/",
                 });
             }
             73 => {
@@ -456,6 +482,10 @@ impl Screen {
             76 | 77 => {
                 self.clear();
                 self.page = if id == 76 { Page::Ely } else { Page::Offline };
+            }
+            109 => {
+                self.clear();
+                self.page = Page::LittleSkin;
             }
             79 => {
                 self.clear();
@@ -505,13 +535,14 @@ impl Screen {
         let n = match self.page {
             Page::Offline => 1,
             Page::Ely => 3,
+            Page::LittleSkin => 2,
             _ => return false,
         };
         self.focus = (self.focus + if reverse { n - 1 } else { 1 }) % n;
         true
     }
     pub(super) fn submit(&mut self, h: f32) -> bool {
-        if matches!(self.page, Page::Offline | Page::Ely)
+        if matches!(self.page, Page::Offline | Page::Ely | Page::LittleSkin)
             && !self.username.trim().is_empty()
             && (self.page == Page::Offline || !self.password.is_empty())
         {
@@ -524,6 +555,7 @@ impl Screen {
     fn clear(&mut self) {
         self.show_password = false;
         self.microsoft = false;
+        self.littleskin = false;
         self.password.clear();
         self.otp.clear();
         self.username.clear();

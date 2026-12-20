@@ -9,6 +9,8 @@ use super::*;
 
 /// Where an Ely.by account changes its skin.
 pub const ELY_SKINS: &str = "https://ely.by/skins";
+/// Where a LittleSkin account changes its skin.
+pub const LITTLESKIN_SKINS: &str = "https://littleskin.cn/user/closet";
 /// The largest PNG sent, as Horizon Android's import takes.
 pub const MAX_PNG: usize = 1024 * 1024;
 const BOUNDARY: &str = "starling-skin-upload-v1";
@@ -47,7 +49,12 @@ pub fn upload_skin(
         return Err("starling.account.error.cancelled".into());
     }
     if account.provider != Provider::Microsoft {
-        return Err("starling.skin.error.ely_website".into());
+        return Err(if account.provider == Provider::Ely {
+            "starling.skin.error.ely_website"
+        } else {
+            "starling.skin.error.littleskin_website"
+        }
+        .into());
     }
     let request = bearer(
         agent().post(&format!("{}/minecraft/profile/skins", ep.minecraft)),

@@ -145,6 +145,8 @@ pub enum Cloud {
     Microsoft(Upload),
     /// An Ely.by account: its skin is changed on ely.by, which takes no uploads from launchers.
     Ely,
+    /// A LittleSkin account: its skin is changed on littleskin.cn, which takes no uploads.
+    LittleSkin,
 }
 
 /// A skin's upload to a Microsoft account's profile.

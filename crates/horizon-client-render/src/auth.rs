@@ -24,6 +24,7 @@ pub struct AuthSession {
     pub xuid: Option<String>,
     access_token: String,
     ely: bool,
+    littleskin: bool,
 }
 impl std::fmt::Debug for AuthSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -48,7 +49,13 @@ impl AuthSession {
     pub fn account_key(&self) -> String {
         format!(
             "{}-{:032x}",
-            if self.ely { "ely" } else { "msa" },
+            if self.ely {
+                "ely"
+            } else if self.littleskin {
+                "littleskin"
+            } else {
+                "msa"
+            },
             self.uuid
         )
     }
@@ -60,6 +67,7 @@ impl AuthSession {
             xuid: None,
             access_token: access_token.to_owned(),
             ely: false,
+            littleskin: false,
         }
     }
     pub fn ely(name: &str, uuid: u128, access_token: &str) -> Self {
@@ -67,9 +75,18 @@ impl AuthSession {
         session.ely = true;
         session
     }
+    pub fn littleskin(name: &str, uuid: u128, access_token: &str) -> Self {
+        let mut session = Self::new(name, uuid, access_token);
+        session.littleskin = true;
+        session
+    }
     /// An Ely.by account: its skin is on Ely.by, not on Mojang's profile.
     pub fn is_ely(&self) -> bool {
         self.ely
+    }
+    /// A LittleSkin account: its skin and session service are LittleSkin's, not Mojang's.
+    pub fn is_littleskin(&self) -> bool {
+        self.littleskin
     }
 
     pub fn access_token(&self) -> &str {
@@ -90,7 +107,7 @@ impl AuthSession {
         let access_token = field("access_token")
             .filter(|t| !t.is_empty())
             .ok_or("the session has no access token")?;
-        if field("user_type").is_some_and(|t| t != "msa" && t != "ely") {
+        if field("user_type").is_some_and(|t| t != "msa" && t != "ely" && t != "littleskin") {
             return Err("the session is not a Microsoft account session".into());
         }
         Ok(Self {
@@ -99,6 +116,7 @@ impl AuthSession {
             xuid: field("xuid").map(str::to_owned),
             access_token: access_token.to_owned(),
             ely: field("user_type") == Some("ely"),
+            littleskin: field("user_type") == Some("littleskin"),
         })
     }
     /// Read the session file the launcher wrote and delete it at once. It
@@ -266,7 +284,7 @@ pub fn endpoint(doc: &serde_json::Value, service: &str, name: &str) -> Option<St
 /// attributes call falls back to the offline properties, a failed profile call
 /// to no actions, as vanilla does. Blocks: call it off the main thread.
 pub fn fetch_account_status(session: &AuthSession) -> crate::ban_notice::AccountStatus {
-    if session.ely {
+    if session.ely || session.littleskin {
         return Default::default();
     }
     use crate::ban_notice::{AccountStatus, parse_profile_actions, parse_properties};
@@ -342,6 +360,8 @@ pub fn join_server(session: &AuthSession, server_hash: &str) -> Result<(), JoinE
 fn join_server_once(session: &AuthSession, server_hash: &str) -> Result<(), JoinError> {
     let url = if session.ely {
         "https://authserver.ely.by/session/join".to_owned()
+    } else if session.littleskin {
+        "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/join".to_owned()
     } else {
         let doc = discovery()?;
         endpoint(&doc, "session", "join").ok_or(JoinError::Unavailable)?
@@ -466,7 +486,7 @@ pub fn parse_certificates(body: &str) -> Option<ChatKeyPair> {
 /// UserApiService.getKeyPair: the certificates endpoint, POSTed with the
 /// access token.
 pub fn fetch_chat_keys(session: &AuthSession) -> Result<ChatKeyPair, JoinError> {
-    if session.ely {
+    if session.ely || session.littleskin {
         return Err(JoinError::Unavailable);
     }
     let doc = discovery()?;
@@ -573,7 +593,7 @@ const MINECRAFT_PROFILE: &str = "https://api.minecraftservices.com/minecraft/pro
 /// Single-player and integrated servers often send no `textures` property, or
 /// one without the equipped cape; the client asks the profile endpoint once.
 pub fn own_textures(session: &AuthSession) -> Option<crate::skins::Textures> {
-    if session.ely {
+    if session.ely || session.littleskin {
         return None;
     }
     let response = agent()

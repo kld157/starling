@@ -150,6 +150,30 @@ pub fn fetch(account: &Account, secrets: &Secrets, root: &Path) -> Result<Cache,
                 capes: texture("CAPE").into_iter().collect(),
             }
         }
+        Provider::LittleSkin => Snapshot {
+            skins: account
+                .skin
+                .iter()
+                .map(|(url, model)| Texture {
+                    id: "littleskin-SKIN".into(),
+                    title: "Current LittleSkin skin".into(),
+                    url: url.clone(),
+                    active: true,
+                    slim: model == "slim",
+                })
+                .collect(),
+            capes: account
+                .cape
+                .iter()
+                .map(|url| Texture {
+                    id: "littleskin-CAPE".into(),
+                    title: "Current LittleSkin cape".into(),
+                    url: url.clone(),
+                    active: true,
+                    slim: false,
+                })
+                .collect(),
+        },
     };
     let skin = snapshot
         .skins
@@ -178,7 +202,9 @@ fn texture_url(text: &str) -> Result<String, String> {
     let allowed = matches!(
         url.host_str(),
         Some("textures.minecraft.net" | "ely.by" | "skinsystem.ely.by")
-    );
+    ) || url
+        .host_str()
+        .is_some_and(|host| host == "littleskin.cn" || host.ends_with(".littleskin.cn"));
     if !allowed
         || !url.username().is_empty()
         || url.password().is_some()

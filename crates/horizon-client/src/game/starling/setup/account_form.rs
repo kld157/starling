@@ -5,6 +5,7 @@ use winit::keyboard::KeyCode;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
     Ely,
+    LittleSkin,
     Offline,
 }
 pub(super) struct Form {
@@ -35,10 +36,14 @@ impl Form {
         }
     }
     fn count(&self) -> usize {
-        if self.kind == Kind::Ely { 3 } else { 1 }
+        match self.kind {
+            Kind::Ely => 3,
+            Kind::LittleSkin => 2,
+            Kind::Offline => 1,
+        }
     }
     fn secret(&self) -> bool {
-        self.kind == Kind::Ely && self.focus.is_some_and(|i| i > 0)
+        self.kind != Kind::Offline && self.focus.is_some_and(|i| i > 0)
     }
     fn sync(&self, show: bool) {
         #[cfg(target_os = "android")]
@@ -169,7 +174,7 @@ impl Form {
     }
     pub fn submit(&mut self) -> bool {
         if self.fields[0].value.trim().is_empty()
-            || (self.kind == Kind::Ely && self.fields[1].value.is_empty())
+            || (self.kind != Kind::Offline && self.fields[1].value.is_empty())
         {
             return false;
         }
@@ -179,6 +184,11 @@ impl Form {
                 self.fields[0].value.clone(),
                 std::mem::take(&mut self.fields[1].value),
                 std::mem::take(&mut self.fields[2].value),
+            );
+        } else if self.kind == Kind::LittleSkin {
+            accounts::sign_in_littleskin(
+                self.fields[0].value.clone(),
+                std::mem::take(&mut self.fields[1].value),
             );
         } else {
             accounts::add_offline(self.fields[0].value.clone());
@@ -193,7 +203,11 @@ impl Form {
     ) {
         let w = ui.w;
         let cw = (w - 32.).min(520.);
-        let ch = if self.kind == Kind::Ely { 352. } else { 206. };
+        let ch = match self.kind {
+            Kind::Ely => 352.,
+            Kind::LittleSkin => 296.,
+            Kind::Offline => 206.,
+        };
         let x = (w - cw) / 2.;
         let y = ((available_h - ch) / 2.).max(8.);
         let inner = cw - 32.;
@@ -205,10 +219,10 @@ impl Form {
             x + 16.,
             y + 14.,
             color::text(),
-            &tr(if self.kind == Kind::Ely {
-                "setup.ely_title"
-            } else {
-                "setup.offline_title"
+            &tr(match self.kind {
+                Kind::Ely => "setup.ely_title",
+                Kind::LittleSkin => "setup.littleskin_title",
+                Kind::Offline => "setup.offline_title",
             }),
         );
         let mut rects = [[0.; 4]; 3];
@@ -221,10 +235,10 @@ impl Form {
                 x + 16.,
                 fy,
                 color::MUTED,
-                &tr(if self.kind == Kind::Offline {
-                    "name"
-                } else {
-                    ["login", "password", "otp"][i]
+                &tr(match self.kind {
+                    Kind::Offline => "name",
+                    Kind::LittleSkin => ["littleskin_login", "password"][i],
+                    Kind::Ely => ["login", "password", "otp"][i],
                 }),
             );
             ui.rounded(rect[0], rect[1], rect[2], rect[3], 6., color::raised());
@@ -232,7 +246,9 @@ impl Form {
                 ui.border(rect[0], rect[1], rect[2], rect[3], 6., color::ACCENT);
             }
             let raw = &self.fields[i].value;
-            let shown = if self.kind == Kind::Ely && (i == 2 || (i == 1 && !self.show_password)) {
+            let shown = if self.kind != Kind::Offline
+                && (i == 2 || (i == 1 && !self.show_password))
+            {
                 "*".repeat(raw.chars().count())
             } else {
                 raw.clone()
@@ -263,7 +279,7 @@ impl Form {
             }
         }
         self.rects.set(rects);
-        let specs = if self.kind == Kind::Ely {
+        let specs = if self.kind != Kind::Offline {
             vec![
                 (tr("log_in"), Action::SubmitForm),
                 (tr("back"), Action::AccountBack),

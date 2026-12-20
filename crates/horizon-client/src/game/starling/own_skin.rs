@@ -231,8 +231,13 @@ impl Game<'_> {
         &mut self,
     ) -> Option<horizon_client::skins::Textures> {
         let session = horizon_client::auth::current();
-        if session.as_ref().is_some_and(|a| !a.is_ely()) {
-            return None;
+        if let Some(account) = session.as_ref() {
+            if account.is_littleskin() {
+                return Self::ely_account_textures();
+            }
+            if !account.is_ely() {
+                return None;
+            }
         }
         if let Some(textures) = Self::ely_account_textures() {
             return Some(textures);
@@ -285,6 +290,14 @@ impl Game<'_> {
     fn own_worn(&mut self) -> Worn {
         if let Some((skin, slim)) = self.own_skin_sprite() {
             return Worn::Skin(skin, slim);
+        }
+        // A LittleSkin account's skin is the one LittleSkin named at its sign-in or last
+        // renewal; LittleSkin is where that account keeps it, with no lookup by name.
+        if horizon_client::auth::current().is_some_and(|a| a.is_littleskin()) {
+            return match Self::ely_account_textures() {
+                Some(textures) => self.worn_textures(&textures),
+                None => Worn::Default,
+            };
         }
         // A Microsoft account's skin comes from its profile (remote.rs, `own_profile`; here the
         // one the accounts keep). An Ely.by account's is the one Ely.by named at its sign-in or
@@ -473,6 +486,11 @@ impl Game<'_> {
     /// Skin Customization's ely.by button: the page where an Ely.by account changes its skin.
     pub(in crate::game) fn open_ely_skins(&mut self) {
         self.open_link(horizon_client::accounts::ELY_SKINS);
+    }
+
+    /// Skin Customization's LittleSkin button: the page where a LittleSkin account changes its skin.
+    pub(in crate::game) fn open_littleskin_skins(&mut self) {
+        self.open_link(horizon_client::accounts::LITTLESKIN_SKINS);
     }
 
     /// Whether the title screen is on its main page, where its player stands.

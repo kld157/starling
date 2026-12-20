@@ -17,11 +17,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub mod ely;
 pub mod files;
 pub mod java;
+pub mod littleskin;
 mod profiles;
 pub mod skins;
 pub use profiles::{
-    Player, activate_profile, add_offline, add_offline_if, keep_ely, remove_profile,
-    remove_profile_if, select_profile, select_profile_if, valid_offline_name,
+    Player, activate_profile, add_offline, add_offline_if, keep_ely, keep_littleskin,
+    remove_profile, remove_profile_if, select_profile, select_profile_if, valid_offline_name,
 };
 
 static ACCOUNT_LOCK: Mutex<()> = Mutex::new(());
@@ -464,6 +465,8 @@ pub enum Provider {
     #[default]
     Microsoft,
     Ely,
+    #[serde(rename = "littleskin")]
+    LittleSkin,
 }
 
 /// A Minecraft profile, as the game shows and remembers it (no secrets).
@@ -486,6 +489,7 @@ impl Account {
         match self.provider {
             Provider::Microsoft => self.uuid.clone(),
             Provider::Ely => format!("ely{}", self.uuid),
+            Provider::LittleSkin => format!("littleskin{}", self.uuid),
         }
     }
     /// The UUID as a number, as the game keeps a player's.
@@ -610,6 +614,9 @@ pub fn fresh(
     }
     if account.provider == Provider::Ely {
         return ely::fresh(account, secrets);
+    }
+    if account.provider == Provider::LittleSkin {
+        return littleskin::fresh(account, secrets);
     }
     if secrets.minecraft_expires_at > now() + RENEW_BEFORE {
         return Ok((account.clone(), secrets));

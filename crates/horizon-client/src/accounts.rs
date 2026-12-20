@@ -6,7 +6,7 @@
 //! keystore (a desktop build, `STARLING_ACCOUNTS=1`) the secrets stay in memory for the run.
 pub use starling_account::files::Progress;
 use starling_account::files::{Pins, Sources, Wanted};
-pub use starling_account::skins::ELY_SKINS;
+pub use starling_account::skins::{ELY_SKINS, LITTLESKIN_SKINS};
 pub use starling_account::{Account, Provider, SignInStage};
 use starling_account::{Endpoints, MemoryStore, SecretStore, SignIn, SignInState};
 use std::path::PathBuf;
@@ -123,6 +123,9 @@ fn use_session(account: &Account, secrets: &starling_account::Secrets) -> Result
         }
         starling_account::Provider::Ely => {
             crate::auth::AuthSession::ely(&account.name, uuid, secrets.access_token())
+        }
+        starling_account::Provider::LittleSkin => {
+            crate::auth::AuthSession::littleskin(&account.name, uuid, secrets.access_token())
         }
     };
     session.xuid = secrets.xuid().map(str::to_owned);
@@ -259,12 +262,14 @@ pub fn player_skin() -> Option<(String, bool)> {
     }
 }
 
-/// The playing Ely.by account's skin as Ely.by named it at the sign-in or the last renewal
-/// (`starling_account::ely`, kept with the account): its URL and whether its arms are slim. None
-/// for another profile, or an Ely.by account Ely.by named no skin for.
+/// The playing Yggdrasil account's (Ely.by's or LittleSkin's) skin as its provider named it at
+/// the sign-in or the last renewal (kept with the account): its URL and whether its arms are
+/// slim. None for another profile, or a provider that named no skin.
 pub fn ely_skin() -> Option<(String, bool)> {
     match player()? {
-        starling_account::Player::Account(account) if account.provider == Provider::Ely => {
+        starling_account::Player::Account(account)
+            if matches!(account.provider, Provider::Ely | Provider::LittleSkin) =>
+        {
             account.skin.map(|(url, model)| (url, model == "slim"))
         }
         _ => None,
@@ -280,6 +285,7 @@ pub fn skin_cloud() -> crate::own_skin::Cloud {
     };
     match account.provider {
         Provider::Ely => Cloud::Ely,
+        Provider::LittleSkin => Cloud::LittleSkin,
         Provider::Microsoft => {
             let key = account.key();
             Cloud::Microsoft(match &shared().skin_upload {
@@ -456,6 +462,28 @@ pub fn sign_in_ely(username: String, password: String, otp: String) {
             &username,
             &password,
             &otp,
+            &|| cancel.load(Ordering::Relaxed),
+        )
+        .and_then(|_| renew(generation));
+        finish(generation, result);
+    });
+    keep_renewing();
+}
+
+/// Sign in with a LittleSkin account (its Yggdrasil username or email and password).
+pub fn sign_in_littleskin(username: String, password: String) {
+    let (generation, cancel) = begin(State::Starting);
+    let working = KeepWorking::new(
+        &format!("sign-in-{generation}"),
+        &crate::lang::get("starling.account.littleskin_working"),
+    );
+    std::thread::spawn(move || {
+        let _working = working;
+        let result = starling_account::keep_littleskin(
+            store().as_ref(),
+            &dir(),
+            &username,
+            &password,
             &|| cancel.load(Ordering::Relaxed),
         )
         .and_then(|_| renew(generation));

@@ -180,6 +180,24 @@ pub fn keep_ely(
     Ok(account)
 }
 
+pub fn keep_littleskin(
+    store: &dyn SecretStore,
+    dir: &Path,
+    username: &str,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Account, String> {
+    let (account, secrets) = littleskin::authenticate(username, password)?;
+    let _lock = account_lock();
+    if cancelled() {
+        return Err("starling.account.error.sign_in_cancelled".into());
+    }
+    let mut list = Accounts::load(dir);
+    list.add(store, account.clone(), &secrets)?;
+    list.save(dir)?;
+    Ok(account)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

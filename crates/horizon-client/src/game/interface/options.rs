@@ -733,6 +733,7 @@ impl Game<'_> {
                     }
                 }
                 SkinAction::ElySite => self.open_ely_skins(),
+                SkinAction::LittleSkinSite => self.open_littleskin_skins(),
             }
         }
         Ok(())
