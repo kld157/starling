@@ -7175,7 +7175,8 @@ impl OptionsUi {
                         | Act::PickSkin
                         | Act::OpenSkinFolder
                         | Act::ElyBySkins
-                        | Act::ElySkinSite => {}
+                        | Act::ElySkinSite
+                        | Act::LittleSkinSkinSite => {}
                         Act::UploadSkin => self.queue_skin_upload(),
                         Act::None => {}
                     }
