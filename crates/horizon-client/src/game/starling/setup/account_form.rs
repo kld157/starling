@@ -246,8 +246,7 @@ impl Form {
                 ui.border(rect[0], rect[1], rect[2], rect[3], 6., color::ACCENT);
             }
             let raw = &self.fields[i].value;
-            let shown = if self.kind != Kind::Offline
-                && (i == 2 || (i == 1 && !self.show_password))
+            let shown = if self.kind != Kind::Offline && (i == 2 || (i == 1 && !self.show_password))
             {
                 "*".repeat(raw.chars().count())
             } else {

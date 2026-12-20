@@ -27,13 +27,14 @@ fn exchange(endpoint: &str, body: Value) -> Result<Value, String> {
 
 /// A UUID (32 hex digits, dashes allowed) and a 1–16 character player name.
 fn valid_profile(profile: &Value) -> Option<(String, String)> {
-    let uuid = str_field(profile, "id").unwrap_or_default().replace('-', "").to_lowercase();
+    let uuid = str_field(profile, "id")
+        .unwrap_or_default()
+        .replace('-', "")
+        .to_lowercase();
     let name = str_field(profile, "name").unwrap_or_default();
     let name_ok = (1..=16).contains(&name.chars().count())
         && !name.chars().any(|c| c.is_control() || c.is_whitespace());
-    (uuid.len() == 32
-        && uuid.bytes().all(|b| b.is_ascii_hexdigit())
-        && name_ok)
+    (uuid.len() == 32 && uuid.bytes().all(|b| b.is_ascii_hexdigit()) && name_ok)
         .then_some((uuid, name))
 }
 
@@ -130,7 +131,10 @@ fn update_textures(account: &mut Account) {
     else {
         return;
     };
-    let Some(textures) = str_field(property, "value").as_deref().and_then(decode_textures) else {
+    let Some(textures) = str_field(property, "value")
+        .as_deref()
+        .and_then(decode_textures)
+    else {
         return;
     };
     let textures = &textures["textures"];
@@ -213,7 +217,7 @@ pub(super) fn fresh(account: &Account, secrets: Secrets) -> Result<(Account, Sec
     if secrets.minecraft_expires_at > now() + 1200 {
         return Ok((account.clone(), secrets));
     }
-    refresh_with(BASE, account, &secrets)
+    refresh(account, &secrets)
 }
 
 #[cfg(test)]
@@ -260,9 +264,13 @@ mod tests {
 
     #[test]
     fn textures_only_come_from_littleskin_hosts() {
-        assert!(allowed_texture_url("https://littleskin.cn/api/textures/abc"));
+        assert!(allowed_texture_url(
+            "https://littleskin.cn/api/textures/abc"
+        ));
         assert!(allowed_texture_url("https://textures.littleskin.cn/a.png"));
-        assert!(!allowed_texture_url("http://littleskin.cn.evil.example/a.png"));
+        assert!(!allowed_texture_url(
+            "http://littleskin.cn.evil.example/a.png"
+        ));
         assert!(!allowed_texture_url("https://token@littleskin.cn/a.png"));
         assert!(!allowed_texture_url("https://evil.example/littleskin.cn"));
         let payload = json!({"textures": {
@@ -270,6 +278,9 @@ mod tests {
             "CAPE": {"url": "https://littleskin.cn/api/textures/cape"}
         }});
         let encoded = base64::engine::general_purpose::STANDARD.encode(payload.to_string());
-        assert_eq!(decode_textures(&encoded).unwrap()["textures"]["SKIN"]["metadata"]["model"], "slim");
+        assert_eq!(
+            decode_textures(&encoded).unwrap()["textures"]["SKIN"]["metadata"]["model"],
+            "slim"
+        );
     }
 }

@@ -1046,5 +1046,20 @@
   "horizon.tempban.success": "%1$s，时长 %2$s，直到 %3$s",
   "horizon.tempban.usage": "/tempban <player> <duration> [reason]",
   "horizon.title.not_affiliated": "与 Mojang 或 Microsoft 无关",
-  "key.emote": "表情轮盘"
+  "key.emote": "表情轮盘",
+  "starling.account.littleskin_login": "LittleSkin 用户名或邮箱",
+  "starling.account.littleskin_working": "正在登录 LittleSkin",
+  "starling.account.error.littleskin_refused": "LittleSkin 登录被拒绝，请检查账号密码或重新登录。",
+  "starling.account.error.littleskin_limit": "LittleSkin 请求过于频繁，请稍后再试。",
+  "starling.account.error.littleskin_unavailable": "LittleSkin 暂时不可用，请稍后再试。",
+  "starling.account.error.littleskin_profile": "LittleSkin 返回了无效的 Minecraft 角色信息。",
+  "starling.account.error.littleskin_session": "LittleSkin 没有返回游戏会话。",
+  "starling.account.error.littleskin_client": "LittleSkin 返回了不同的启动器标识。",
+  "starling.account.error.littleskin_credentials": "请输入 LittleSkin 用户名和密码。",
+  "starling.account.error.littleskin_random": "无法创建启动器标识。",
+  "starling.account.error.littleskin_changed": "LittleSkin 返回了另一个角色，请重新登录。",
+  "starling.account.setup.littleskin_title": "登录 LittleSkin",
+  "starling.skin.littleskin_site": "在 LittleSkin 更换皮肤",
+  "starling.skin.littleskin_hint": "LittleSkin 的皮肤在其网站上管理",
+  "starling.skin.error.littleskin_website": "LittleSkin 皮肤需在 littleskin.cn 上修改。"
 }

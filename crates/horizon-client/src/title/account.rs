@@ -198,8 +198,18 @@ impl Screen {
                     vec![("name", &self.username, 16, "account-name")]
                 } else if self.page == Page::LittleSkin {
                     vec![
-                        ("littleskin_login", &self.username, 254, "account-littleskin"),
-                        ("password", &self.password, 256, "account-littleskin-password"),
+                        (
+                            "littleskin_login",
+                            &self.username,
+                            254,
+                            "account-littleskin",
+                        ),
+                        (
+                            "password",
+                            &self.password,
+                            256,
+                            "account-littleskin-password",
+                        ),
                     ]
                 } else {
                     vec![
@@ -309,11 +319,7 @@ impl Screen {
                         if yggdrasil { 0.0 } else { 50.0 },
                         h - 52.0,
                         if yggdrasil { 148.0 } else { 200.0 },
-                        tr(if yggdrasil {
-                            "log_in"
-                        } else {
-                            "save"
-                        }),
+                        tr(if yggdrasil { "log_in" } else { "save" }),
                         valid,
                         71,
                     ),
