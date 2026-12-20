@@ -49,12 +49,12 @@ pub fn upload_skin(
         return Err("starling.account.error.cancelled".into());
     }
     if account.provider != Provider::Microsoft {
-        return Err(if account.provider == Provider::Ely {
+        let error = if account.provider == Provider::Ely {
             "starling.skin.error.ely_website"
         } else {
             "starling.skin.error.littleskin_website"
-        }
-        .into());
+        };
+        return Err(error.into());
     }
     let request = bearer(
         agent().post(&format!("{}/minecraft/profile/skins", ep.minecraft)),
